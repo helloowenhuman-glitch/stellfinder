@@ -13,14 +13,6 @@ const CATEGORY_LABELS: Record<'all' | EventCategory, string> = {
 
 const MEMBERS = Object.keys(MEMBER_COLORS).filter((member) => member !== '스텔라이브 단체') as Participant[]
 
-const SAMPLE_EVENTS: EventRecord[] = [
-  { id: 'kangji', title: '강지 팬미팅', category: 'performance', startAt: '2026-08-08T00:00:00+09:00', endAt: null, allDay: true, participants: ['강지'], displayColor: '#8282B7', location: null, summary: '개발용 예시 일정입니다.', sourceUrl: 'https://stellive.me/news/example-kangji', sourceChannel: 'official-site', sourcePublishedAt: null, status: 'verified' },
-  { id: 'hina', title: '히나 생일 이벤트', category: 'goods', startAt: '2026-08-12T00:00:00+09:00', endAt: null, allDay: true, participants: ['시라유키 히나'], displayColor: '#FF4A60', location: null, summary: '개발용 예시 일정입니다.', sourceUrl: 'https://stellive.me/news/example-hina', sourceChannel: 'official-site', sourcePublishedAt: null, status: 'verified' },
-  { id: 'popup', title: 'STELLIVE 팝업스토어', category: 'offline', startAt: '2026-08-14T00:00:00+09:00', endAt: '2026-08-16T23:59:59+09:00', allDay: true, participants: ['스텔라이브 단체'], displayColor: '#8C6CFF', location: '서울', summary: '개발용 예시 기간 일정입니다.', sourceUrl: 'https://stellive.me/news/example-popup', sourceChannel: 'official-site', sourcePublishedAt: null, status: 'verified' },
-  { id: 'tabi', title: '타비 오프라인 사인회', category: 'offline', startAt: '2026-08-18T00:00:00+09:00', endAt: null, allDay: true, participants: ['아라하시 타비'], displayColor: '#64BCFF', location: null, summary: '개발용 예시 일정입니다.', sourceUrl: 'https://stellive.me/news/example-tabi', sourceChannel: 'official-site', sourcePublishedAt: null, status: 'verified' },
-  { id: 'mashiro', title: '마시로 굿즈 예약 오픈', category: 'goods', startAt: '2026-08-19T00:00:00+09:00', endAt: null, allDay: true, participants: ['네네코 마시로'], displayColor: '#B3B3B3', location: null, summary: '개발용 예시 일정입니다.', sourceUrl: 'https://stellive.me/news/example-mashiro', sourceChannel: 'official-site', sourcePublishedAt: null, status: 'verified' },
-]
-
 type CalendarView = 'calendar' | 'upcoming'
 
 const FIRST_CALENDAR_MONTH = new Date(2026, 7, 1)
@@ -125,7 +117,9 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [selectedEvent, setSelectedEvent] = useState<EventRecord | null>(null)
   const [selectedBirthday, setSelectedBirthday] = useState<MemberBirthday | null>(null)
-  const [events, setEvents] = useState<EventRecord[]>(SAMPLE_EVENTS)
+  const [events, setEvents] = useState<EventRecord[]>([])
+  const [isCalendarLoading, setIsCalendarLoading] = useState(true)
+  const [hasCalendarLoadError, setHasCalendarLoadError] = useState(false)
 
   useEffect(() => {
     if (todayKey) {
@@ -156,10 +150,18 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
 
   useEffect(() => {
     const monthKey = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`
+
+    setIsCalendarLoading(true)
+    setHasCalendarLoadError(false)
+
     fetch(`/api/events?month=${monthKey}`)
       .then(async (response) => response.ok ? response.json() : Promise.reject(new Error('Unable to load events')))
       .then((payload: { events: EventRecord[] }) => setEvents(payload.events))
-      .catch(() => setEvents(SAMPLE_EVENTS))
+      .catch(() => {
+        setEvents([])
+        setHasCalendarLoadError(true)
+      })
+      .finally(() => setIsCalendarLoading(false))
   }, [month])
 
   const isFirstCalendarMonth = month.getFullYear() === FIRST_CALENDAR_MONTH.getFullYear()
@@ -223,7 +225,11 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
           </div>
         </nav>
         {view === 'calendar' ? (
-          <MonthGrid birthdays={visibleBirthdays} year={month.getFullYear()} monthIndex={month.getMonth()} events={filteredEvents} onSelectBirthday={setSelectedBirthday} onSelectDate={setSelectedDate} onSelectEvent={setSelectedEvent} todayKey={resolvedTodayKey} />
+          <>
+            {isCalendarLoading && <p aria-live="polite" className="mb-3 text-center text-sm font-semibold text-slate-500">캘린더 로드중</p>}
+            {hasCalendarLoadError && <p className="mb-3 text-center text-sm font-semibold text-slate-500">캘린더를 불러오지 못했습니다.</p>}
+            <MonthGrid birthdays={visibleBirthdays} year={month.getFullYear()} monthIndex={month.getMonth()} events={filteredEvents} onSelectBirthday={setSelectedBirthday} onSelectDate={setSelectedDate} onSelectEvent={setSelectedEvent} todayKey={resolvedTodayKey} />
+          </>
         ) : (
           <section aria-label="다가오는 일정" className="rounded-xl border border-slate-200 bg-white p-4">
             {upcomingEvents.length === 0 ? <p className="text-sm text-slate-500">앞으로 15일 안에 챙길 일정이 없습니다.</p> : (

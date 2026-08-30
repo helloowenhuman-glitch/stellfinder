@@ -80,6 +80,17 @@ test('shows the month picker opener without a trailing arrow glyph', () => {
   expect(screen.getByRole('button', { name: '월 목록 열기' })).not.toHaveTextContent('⌄')
 })
 
+test('shows a loading message instead of sample events while the calendar API is pending', () => {
+  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => {
+    setTimeout(() => resolve({ ok: true, json: async () => ({ events: [] }) } as Response), 1_000)
+  })))
+
+  render(<CalendarPage />)
+
+  expect(screen.getByText('캘린더 로드중')).toBeVisible()
+  expect(screen.queryByText('강지 팬미팅')).not.toBeInTheDocument()
+})
+
 test('loads events from the public events API', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
     ok: true,
