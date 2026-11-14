@@ -36,6 +36,26 @@ test('renders one continuous bar across dates for a multi-day event in the same 
   expect(eventBars[0]).toHaveStyle({ gridColumn: '4 / span 3' })
 })
 
+test('ends at the last week of November and shows the rest of a spanning event in December', () => {
+  const event: EventRecord = {
+    ...popupEvent,
+    startAt: '2026-11-30T00:00:00+09:00',
+    endAt: '2026-12-08T23:59:59+09:00',
+  }
+  const { container, rerender } = render(
+    <MonthGrid year={2026} monthIndex={10} events={[event]} onSelectEvent={() => undefined} />,
+  )
+
+  expect(Array.from(container.querySelectorAll('time')).at(-1)).toHaveAttribute('datetime', '2026-12-05')
+  expect(screen.getByText(event.title)).toHaveStyle({ gridColumn: '2 / span 6' })
+
+  rerender(<MonthGrid year={2026} monthIndex={11} events={[event]} onSelectEvent={() => undefined} />)
+
+  const eventBars = screen.getAllByText(event.title)
+  expect(eventBars).toHaveLength(2)
+  expect(eventBars[1]).toHaveStyle({ gridColumn: '1 / span 3' })
+})
+
 test('renders each weekly period bar with rounded ends and a centered title', () => {
   const crossingEvent: EventRecord = {
     ...popupEvent,

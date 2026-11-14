@@ -8,9 +8,11 @@ export function toDateKey(date: Date): string {
 
 export function getMonthGrid(year: number, monthIndex: number): Date[] {
   const firstDay = new Date(year, monthIndex, 1)
+  const lastDay = new Date(year, monthIndex + 1, 0)
   const gridStart = new Date(year, monthIndex, 1 - firstDay.getDay())
+  const weekCount = Math.ceil((firstDay.getDay() + lastDay.getDate()) / 7)
 
-  return Array.from({ length: 42 }, (_, index) => {
+  return Array.from({ length: weekCount * 7 }, (_, index) => {
     const date = new Date(gridStart)
     date.setDate(gridStart.getDate() + index)
     return date
