@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import { MonthGrid } from '@/components/calendar/MonthGrid'
-import { getCalendarEventTitle, getDdayLabel, getKoreaDateKey, isUpcomingWithinFifteenDays } from '@/lib/calendar'
+import { useMonthEvents } from '@/components/calendar/useMonthEvents'
+import { getCalendarEventTitle, getDdayLabel, getKoreaDateKey, isUpcomingWithinFifteenDays, toDateKey } from '@/lib/calendar'
 import type { EventCategory, EventRecord } from '@/lib/domain'
 import { MEMBER_BIRTHDAYS, type MemberBirthday } from '@/lib/member-birthdays'
 import { MEMBER_COLORS, type Participant } from '@/lib/member-colors'
@@ -16,6 +17,8 @@ const MEMBERS = Object.keys(MEMBER_COLORS).filter((member) => member !== '스텔
 type CalendarView = 'calendar' | 'upcoming'
 
 const FIRST_CALENDAR_MONTH = new Date(2026, 7, 1)
+const subscribeToToday = () => () => {}
+const getServerToday = () => ''
 
 type CalendarPageProps = {
   todayKey?: string
@@ -79,6 +82,9 @@ function EventDetailDialog({ event, onClose, todayKey }: { event: EventRecord; o
         <div className="mt-5 flex flex-wrap gap-2">
           {event.purchaseUrl && <a className="rounded-lg bg-[#6847B3] px-4 py-2 text-sm font-semibold text-white" href={event.purchaseUrl} rel="noreferrer" target="_blank">구매하기</a>}
           <a className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-[#6847B3]" href={event.sourceUrl} rel="noreferrer" target="_blank">{sourceLabel}</a>
+          {event.links?.filter((link) => link !== event.sourceUrl).map((link) => (
+            <a className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-[#6847B3]" href={link} key={link} rel="noreferrer" target="_blank">관련 공지</a>
+          ))}
         </div>
       </section>
     </div>
@@ -103,9 +109,11 @@ function BirthdayDetailDialog({ birthday, onClose }: { birthday: MemberBirthday;
 }
 
 export function CalendarPage({ todayKey }: CalendarPageProps) {
-  const initialCalendarMonth = getInitialCalendarMonth(todayKey)
-  const [resolvedTodayKey, setResolvedTodayKey] = useState(todayKey ?? '')
-  const [month, setMonth] = useState(initialCalendarMonth)
+  const clientTodayKey = useSyncExternalStore(subscribeToToday, getKoreaDateKey, getServerToday)
+  const resolvedTodayKey = todayKey ?? clientTodayKey
+  const initialCalendarMonth = getInitialCalendarMonth(resolvedTodayKey)
+  const [chosenMonth, setMonth] = useState<Date | null>(null)
+  const month = chosenMonth ?? initialCalendarMonth
   const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false)
   const [isMonthListOpen, setIsMonthListOpen] = useState(false)
   const [draftYear, setDraftYear] = useState(initialCalendarMonth.getFullYear())
@@ -117,21 +125,8 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [selectedEvent, setSelectedEvent] = useState<EventRecord | null>(null)
   const [selectedBirthday, setSelectedBirthday] = useState<MemberBirthday | null>(null)
-  const [events, setEvents] = useState<EventRecord[]>([])
-  const [isCalendarLoading, setIsCalendarLoading] = useState(true)
-  const [hasCalendarLoadError, setHasCalendarLoadError] = useState(false)
-
-  useEffect(() => {
-    if (todayKey) {
-      setResolvedTodayKey(todayKey)
-      return
-    }
-
-    const currentKoreaDateKey = getKoreaDateKey()
-
-    setResolvedTodayKey(currentKoreaDateKey)
-    setMonth(getInitialCalendarMonth(currentKoreaDateKey))
-  }, [todayKey])
+  const monthKey = toDateKey(month).slice(0, 7)
+  const { events, isLoading, hasError, retry } = useMonthEvents(monthKey, FIRST_CALENDAR_MONTH, Boolean(resolvedTodayKey))
 
   const filteredEvents = useMemo(() => events.filter((event) => (
     (category === 'all' || event.category === category)
@@ -147,30 +142,20 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
   const selectedDateBirthdays = selectedDate ? visibleBirthdays.filter((birthday) => (
     `${String(birthday.month).padStart(2, '0')}-${String(birthday.day).padStart(2, '0')}` === selectedDate.slice(5)
   )) : []
-
-  useEffect(() => {
-    const monthKey = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`
-
-    setIsCalendarLoading(true)
-    setHasCalendarLoadError(false)
-
-    fetch(`/api/events?month=${monthKey}`)
-      .then(async (response) => response.ok ? response.json() : Promise.reject(new Error('Unable to load events')))
-      .then((payload: { events: EventRecord[] }) => setEvents(payload.events))
-      .catch(() => {
-        setEvents([])
-        setHasCalendarLoadError(true)
-      })
-      .finally(() => setIsCalendarLoading(false))
-  }, [month])
+  const activeEvent = selectedEvent && events.find((event) => event.id === selectedEvent.id)
 
   const isFirstCalendarMonth = month.getFullYear() === FIRST_CALENDAR_MONTH.getFullYear()
     && month.getMonth() === FIRST_CALENDAR_MONTH.getMonth()
-  const changeMonth = (offset: number) => setMonth((current) => {
-    const next = new Date(current.getFullYear(), current.getMonth() + offset, 1)
-
-    return next < FIRST_CALENDAR_MONTH ? current : next
-  })
+  const selectMonth = (next: Date) => {
+    setSelectedDate(null)
+    setSelectedEvent(null)
+    setSelectedBirthday(null)
+    setMonth(next)
+  }
+  const changeMonth = (offset: number) => {
+    const next = new Date(month.getFullYear(), month.getMonth() + offset, 1)
+    if (next >= FIRST_CALENDAR_MONTH) selectMonth(next)
+  }
   const openMonthPicker = () => {
     setDraftYear(month.getFullYear())
     setDraftMonth(month.getMonth() + 1)
@@ -186,7 +171,7 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
   const applyMonthPicker = () => {
     const selected = new Date(draftYear, draftMonth - 1, 1)
 
-    setMonth(selected < FIRST_CALENDAR_MONTH ? FIRST_CALENDAR_MONTH : selected)
+    selectMonth(selected < FIRST_CALENDAR_MONTH ? FIRST_CALENDAR_MONTH : selected)
     setIsMonthListOpen(false)
     setIsMonthPickerOpen(false)
   }
@@ -224,14 +209,17 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
             )}
           </div>
         </nav>
+        {isLoading && <p role="status" className="mb-3 text-center text-sm font-semibold text-slate-500">캘린더 로드중</p>}
+        {hasError && (
+          <div className="mb-3 flex items-center justify-center gap-3 text-sm font-semibold text-slate-500">
+            <p role="alert">캘린더를 불러오지 못했습니다.</p>
+            <button className="rounded-lg border border-slate-200 bg-white px-3 py-1 text-[#6847B3]" onClick={retry} type="button">다시 시도</button>
+          </div>
+        )}
         {view === 'calendar' ? (
-          <>
-            {isCalendarLoading && <p aria-live="polite" className="mb-3 text-center text-sm font-semibold text-slate-500">캘린더 로드중</p>}
-            {hasCalendarLoadError && <p className="mb-3 text-center text-sm font-semibold text-slate-500">캘린더를 불러오지 못했습니다.</p>}
-            <MonthGrid birthdays={visibleBirthdays} year={month.getFullYear()} monthIndex={month.getMonth()} events={filteredEvents} onSelectBirthday={setSelectedBirthday} onSelectDate={setSelectedDate} onSelectEvent={setSelectedEvent} todayKey={resolvedTodayKey} />
-          </>
+          <MonthGrid birthdays={isLoading ? [] : visibleBirthdays} year={month.getFullYear()} monthIndex={month.getMonth()} events={filteredEvents} onSelectBirthday={setSelectedBirthday} onSelectDate={isLoading ? undefined : setSelectedDate} onSelectEvent={setSelectedEvent} todayKey={resolvedTodayKey} />
         ) : (
-          <section aria-label="다가오는 일정" className="rounded-xl border border-slate-200 bg-white p-4">
+          !isLoading && !hasError && <section aria-label="다가오는 일정" className="rounded-xl border border-slate-200 bg-white p-4">
             {upcomingEvents.length === 0 ? <p className="text-sm text-slate-500">앞으로 15일 안에 챙길 일정이 없습니다.</p> : (
               <div className="space-y-4">
                 {upcomingEvents.map((event) => (
@@ -272,9 +260,9 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
             </section>
           </div>
         )}
-        {selectedDate && <div className="fixed inset-0 z-20 flex items-center justify-center bg-slate-950/40 p-4" role="dialog" aria-modal="true" aria-label={`${selectedDate} 일정`}><section className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"><button className="float-right text-slate-500" onClick={() => setSelectedDate(null)} type="button" aria-label="닫기">×</button><h2 className="mb-4 text-xl font-bold">{selectedDate.replaceAll('-', '.')} 일정</h2>{selectedDateEvents.length === 0 && selectedDateBirthdays.length === 0 ? <p className="text-sm text-slate-500">등록된 행사가 없습니다.</p> : <div className="space-y-2">{selectedDateEvents.map((event) => <EventButton event={event} key={event.id} onSelect={(selected) => { setSelectedDate(null); setSelectedEvent(selected) }} todayKey={resolvedTodayKey} />)}{selectedDateBirthdays.map((birthday) => { const color = MEMBER_COLORS[birthday.member]; return <button aria-label={`${birthday.member} 생일`} className="w-full truncate rounded-full border px-3 py-2 text-left text-sm font-semibold" key={birthday.member} onClick={() => { setSelectedDate(null); setSelectedBirthday(birthday) }} style={{ backgroundColor: `${color}15`, borderColor: `${color}55`, color }} type="button">{birthday.member} 생일</button> })}</div>}</section></div>}
-        {selectedEvent && <EventDetailDialog event={selectedEvent} onClose={() => setSelectedEvent(null)} todayKey={resolvedTodayKey} />}
-        {selectedBirthday && <BirthdayDetailDialog birthday={selectedBirthday} onClose={() => setSelectedBirthday(null)} />}
+        {!isLoading && selectedDate && <div className="fixed inset-0 z-20 flex items-center justify-center bg-slate-950/40 p-4" role="dialog" aria-modal="true" aria-label={`${selectedDate} 일정`}><section className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"><button className="float-right text-slate-500" onClick={() => setSelectedDate(null)} type="button" aria-label="닫기">×</button><h2 className="mb-4 text-xl font-bold">{selectedDate.replaceAll('-', '.')} 일정</h2>{selectedDateEvents.length === 0 && selectedDateBirthdays.length === 0 ? <p className="text-sm text-slate-500">등록된 행사가 없습니다.</p> : <div className="space-y-2">{selectedDateEvents.map((event) => <EventButton event={event} key={event.id} onSelect={(selected) => { setSelectedDate(null); setSelectedEvent(selected) }} todayKey={resolvedTodayKey} />)}{selectedDateBirthdays.map((birthday) => { const color = MEMBER_COLORS[birthday.member]; return <button aria-label={`${birthday.member} 생일`} className="w-full truncate rounded-full border px-3 py-2 text-left text-sm font-semibold" key={birthday.member} onClick={() => { setSelectedDate(null); setSelectedBirthday(birthday) }} style={{ backgroundColor: `${color}15`, borderColor: `${color}55`, color }} type="button">{birthday.member} 생일</button> })}</div>}</section></div>}
+        {activeEvent && <EventDetailDialog event={activeEvent} onClose={() => setSelectedEvent(null)} todayKey={resolvedTodayKey} />}
+        {!isLoading && selectedBirthday && <BirthdayDetailDialog birthday={selectedBirthday} onClose={() => setSelectedBirthday(null)} />}
       </div>
     </main>
   )

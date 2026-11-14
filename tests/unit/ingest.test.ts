@@ -13,8 +13,7 @@ test('stores valid candidates and reports whether they were created or updated',
     confidence: 0.95,
   })
   const writer = {
-    findExistingSourceUrls: vi.fn().mockResolvedValue(new Set<string>()),
-    upsert: vi.fn().mockResolvedValue(undefined),
+    upsert: vi.fn().mockResolvedValue({ created: 1, updated: 0, review: 0 }),
   }
 
   await expect(ingestCandidates([candidate], writer)).resolves.toEqual({
@@ -24,7 +23,6 @@ test('stores valid candidates and reports whether they were created or updated',
   })
   expect(writer.upsert).toHaveBeenCalledWith([expect.objectContaining({
     source_url: 'https://stellive.me/news/hina-birthday',
-    external_id: 'https://stellive.me/news/hina-birthday',
     display_color: '#FF4A60',
     status: 'verified',
   })])

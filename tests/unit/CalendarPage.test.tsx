@@ -1,22 +1,83 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { CalendarPage } from '@/components/calendar/CalendarPage'
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json({
+    month: new URL(url, 'https://example.com').searchParams.get('month'), version: 1, events: [],
+  })))
+})
 
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
+test('keeps late month responses out of the current grid and retries a failed load', async () => {
+  let resolveSeptember!: (response: Response) => void
+  const september = new Promise<Response>((resolve) => { resolveSeptember = resolve })
+  const augustEvent = {
+    id: 'august', title: '8월 공지', category: 'goods', startAt: '2026-08-30T12:00:00+09:00',
+    endAt: null, participants: ['하나코 나나'], displayColor: '#FF87CE',
+  }
+  let version = 1
+  const august = vi.fn(() => Response.json({
+    month: '2026-08', version, events: version === 1 ? [augustEvent] : [],
+  }))
+  const october = vi.fn()
+    .mockResolvedValueOnce(new Response(null, { status: 500 }))
+    .mockImplementation(() => Response.json({ month: '2026-10', version: 1, events: [{
+      ...augustEvent, id: 'october', title: '10월 공지', startAt: '2026-10-04T12:00:00+09:00',
+    }] }))
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.endsWith('version=1')) return Response.json({ version })
+    if (url.endsWith('2026-08')) return august()
+    if (url.endsWith('2026-09')) return september
+    if (url.endsWith('2026-10')) return october()
+    return new Response(null, { status: 404 })
+  }))
+
+  render(<CalendarPage todayKey="2026-08-07" />)
+  const navigation = within(screen.getByText('STELLFINDER').closest('header')!)
+  const next = navigation.getByRole('button', { name: '다음 달' })
+  const previous = navigation.getByRole('button', { name: '이전 달' })
+  expect(await screen.findByText('8월 공지')).toBeVisible()
+  expect(fetch).toHaveBeenCalledWith('/api/events?month=2026-09', { cache: 'no-store' })
+  fireEvent.click(next)
+  expect(screen.getByText('캘린더 로드중')).toBeVisible()
+  expect(screen.queryByText('8월 공지')).not.toBeInTheDocument()
+  fireEvent.click(next)
+
+  expect(await screen.findByText('캘린더를 불러오지 못했습니다.')).toBeVisible()
+  expect(screen.queryByText('캘린더 로드중')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+  expect(await screen.findByText('10월 공지')).toBeVisible()
+
+  await act(async () => resolveSeptember(Response.json({ month: '2026-09', version: 1, events: [] })))
+  expect(screen.getByText('10월 공지')).toBeVisible()
+  fireEvent.click(previous)
+  fireEvent.click(previous)
+  expect(screen.getByText('8월 공지')).toBeVisible()
+  expect(august).toHaveBeenCalledTimes(1)
+
+  version = 2
+  await act(async () => window.dispatchEvent(new Event('focus')))
+  expect(screen.queryByText('8월 공지')).not.toBeInTheDocument()
+  expect(screen.queryByText('캘린더 로드중')).not.toBeInTheDocument()
+  expect(august).toHaveBeenCalledTimes(2)
+}, 10_000)
+
 test('centers the calendar and upcoming view switch below the month heading', () => {
-  render(<CalendarPage />)
+  render(<CalendarPage todayKey="2026-08-07" />)
 
   expect(screen.getByRole('navigation', { name: '보기 전환' })).toHaveClass('justify-center')
 })
 
 test('keeps the month selector centered in the mobile header', () => {
-  render(<CalendarPage />)
+  render(<CalendarPage todayKey="2026-08-07" />)
 
   const header = screen.getByText('STELLFINDER').closest('header')
 
@@ -25,7 +86,7 @@ test('keeps the month selector centered in the mobile header', () => {
 })
 
 test('selects a future month from the month picker', () => {
-  render(<CalendarPage />)
+  render(<CalendarPage todayKey="2026-08-07" />)
 
   fireEvent.click(screen.getByRole('button', { name: '월 선택 열기' }))
   fireEvent.change(screen.getByRole('spinbutton', { name: '연도 선택' }), { target: { value: '2027' } })
@@ -61,7 +122,7 @@ test('renders only the supplied Korean current date as the today marker', () => 
 })
 
 test('uses a compact year field and a rounded month option list', () => {
-  render(<CalendarPage />)
+  render(<CalendarPage todayKey="2026-08-07" />)
 
   fireEvent.click(screen.getByRole('button', { name: '월 선택 열기' }))
 
@@ -73,7 +134,7 @@ test('uses a compact year field and a rounded month option list', () => {
 })
 
 test('shows the month picker opener without a trailing arrow glyph', () => {
-  render(<CalendarPage />)
+  render(<CalendarPage todayKey="2026-08-07" />)
 
   fireEvent.click(screen.getByRole('button', { name: '월 선택 열기' }))
 
@@ -82,10 +143,10 @@ test('shows the month picker opener without a trailing arrow glyph', () => {
 
 test('shows a loading message instead of sample events while the calendar API is pending', () => {
   vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => {
-    setTimeout(() => resolve({ ok: true, json: async () => ({ events: [] }) } as Response), 1_000)
+    setTimeout(() => resolve({ ok: true, json: async () => ({ month: '2026-08', version: 1, events: [] }) } as Response), 1_000)
   })))
 
-  render(<CalendarPage />)
+  render(<CalendarPage todayKey="2026-08-07" />)
 
   expect(screen.getByText('캘린더 로드중')).toBeVisible()
   expect(screen.queryByText('강지 팬미팅')).not.toBeInTheDocument()
@@ -94,7 +155,7 @@ test('shows a loading message instead of sample events while the calendar API is
 test('loads events from the public events API', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({ events: [{
+    json: async () => ({ month: '2026-08', version: 1, events: [{
       id: 'real-1', title: '실제 히나 일정', category: 'goods',
       startAt: '2026-08-12T00:00:00+09:00', endAt: null, allDay: true,
       participants: ['시라유키 히나'], displayColor: '#FF4A60', location: null,
@@ -103,7 +164,7 @@ test('loads events from the public events API', async () => {
     }] }),
   }))
 
-  render(<CalendarPage />)
+  render(<CalendarPage todayKey="2026-08-07" />)
 
   expect(await screen.findByText('실제 히나 일정')).toBeVisible()
 })
@@ -111,7 +172,7 @@ test('loads events from the public events API', async () => {
 test('filters events by the member selected from the single member menu', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({ events: [
+    json: async () => ({ month: '2026-08', version: 1, events: [
       {
         id: 'fuya-1', title: '후야 굿즈', category: 'goods',
         startAt: '2026-08-07T00:00:00+09:00', endAt: null, allDay: true,
@@ -129,7 +190,7 @@ test('filters events by the member selected from the single member menu', async 
     ] }),
   }))
 
-  render(<CalendarPage />)
+  render(<CalendarPage todayKey="2026-08-07" />)
 
   expect(await screen.findByText('후야 굿즈')).toBeVisible()
   expect(screen.queryByText('월간')).not.toBeInTheDocument()
@@ -143,7 +204,7 @@ test('filters events by the member selected from the single member menu', async 
 })
 
 test('renders the member menu above calendar event bars', () => {
-  render(<CalendarPage />)
+  render(<CalendarPage todayKey="2026-08-07" />)
 
   fireEvent.click(screen.getByRole('button', { name: '멤버: 전체' }))
 
@@ -153,7 +214,7 @@ test('renders the member menu above calendar event bars', () => {
 test('shows only D-15 events in the upcoming view', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({ events: [
+    json: async () => ({ month: '2026-08', version: 1, events: [
       {
         id: 'soon-sale', title: '마감 임박 굿즈', category: 'goods',
         startAt: '2026-08-07T00:00:00+09:00', endAt: '2026-08-22T23:59:59+09:00', allDay: true,
@@ -183,12 +244,13 @@ test('shows only D-15 events in the upcoming view', async () => {
 test('opens a date agenda before the event detail actions', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({ events: [{
+    json: async () => ({ month: '2026-08', version: 1, events: [{
       id: 'soon-sale', title: '마감 임박 굿즈', category: 'goods',
       startAt: '2026-08-07T00:00:00+09:00', endAt: '2026-08-22T23:59:59+09:00', allDay: true,
       participants: ['사키하네 후야'], displayColor: '#6847B3', location: null,
       summary: '마감 임박 행사', sourceUrl: 'https://stellive.me/news/soon-sale',
       purchaseUrl: 'https://shop.example.jp/soon-sale', sourceChannel: 'official-site', sourcePublishedAt: null, status: 'verified',
+      links: ['https://stellive.me/news/soon-sale', 'https://x.com/stellive/status/1'],
     }] }),
   }))
 
@@ -200,13 +262,14 @@ test('opens a date agenda before the event detail actions', async () => {
 
   expect(screen.getByRole('link', { name: '구매하기' })).toHaveAttribute('href', 'https://shop.example.jp/soon-sale')
   expect(screen.getByRole('link', { name: '공식 공지 보기' })).toHaveAttribute('href', 'https://stellive.me/news/soon-sale')
+  expect(screen.getByRole('link', { name: '관련 공지' })).toHaveAttribute('href', 'https://x.com/stellive/status/1')
 })
 
-test('keeps birthday badges visible across category filters and limits them to the chosen member', () => {
-  render(<CalendarPage />)
+test('keeps birthday badges visible across category filters and limits them to the chosen member', async () => {
+  render(<CalendarPage todayKey="2026-08-07" />)
 
   fireEvent.click(screen.getByRole('button', { name: '굿즈' }))
-  expect(screen.getByRole('button', { name: '하나코 나나 생일' })).toBeVisible()
+  expect(await screen.findByRole('button', { name: '하나코 나나 생일' })).toBeVisible()
 
   fireEvent.click(screen.getByRole('button', { name: '멤버: 전체' }))
   fireEvent.click(screen.getByRole('button', { name: '하나코 나나' }))
@@ -214,19 +277,20 @@ test('keeps birthday badges visible across category filters and limits them to t
   expect(screen.getByRole('button', { name: '하나코 나나 생일' })).toBeVisible()
 })
 
-test('opens the official profile from a birthday badge', () => {
-  render(<CalendarPage />)
+test('opens the official profile from a birthday badge', async () => {
+  render(<CalendarPage todayKey="2026-08-07" />)
 
-  fireEvent.click(screen.getByRole('button', { name: '하나코 나나 생일' }))
+  fireEvent.click(await screen.findByRole('button', { name: '하나코 나나 생일' }))
 
   expect(screen.getByRole('dialog', { name: '하나코 나나 생일 상세' })).toBeVisible()
   expect(screen.getByText('하나코 나나의 생일입니다.')).toBeVisible()
   expect(screen.getByRole('link', { name: '나무위키에서 보기' })).toHaveAttribute('href', 'https://namu.wiki/w/%ED%95%98%EB%82%98%EC%BD%94%20%EB%82%98%EB%82%98')
 })
 
-test('shows birthdays alongside events in a date agenda', () => {
-  render(<CalendarPage />)
+test('shows birthdays alongside events in a date agenda', async () => {
+  render(<CalendarPage todayKey="2026-08-07" />)
 
+  await screen.findByRole('button', { name: '하나코 나나 생일' })
   fireEvent.click(screen.getByRole('button', { name: '2026-08-07 일정 열기' }))
 
   expect(within(screen.getByRole('dialog', { name: '2026-08-07 일정' })).getByRole('button', { name: '하나코 나나 생일' })).toBeVisible()
@@ -235,7 +299,7 @@ test('shows birthdays alongside events in a date agenda', () => {
 test('opens a date agenda instead of event detail when selecting a calendar bar', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({ events: [{
+    json: async () => ({ month: '2026-08', version: 1, events: [{
       id: 'agenda-bar', title: '일정 바', category: 'goods',
       startAt: '2026-08-07T00:00:00+09:00', endAt: null, allDay: true,
       participants: ['사키하네 후야'], displayColor: '#6847B3', location: null,
@@ -244,7 +308,7 @@ test('opens a date agenda instead of event detail when selecting a calendar bar'
     }] }),
   }))
 
-  render(<CalendarPage />)
+  render(<CalendarPage todayKey="2026-08-07" />)
 
   fireEvent.click(await screen.findByText('일정 바'))
 

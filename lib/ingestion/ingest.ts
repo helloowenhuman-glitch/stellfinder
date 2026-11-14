@@ -15,12 +15,12 @@ export type EventInsert = {
   source_channel: ParsedCandidate['sourceChannel']
   source_published_at: string | null
   status: ParsedCandidate['status']
-  external_id: string
 }
 
+type IngestionResult = { created: number; updated: number; review: number }
+
 export type EventWriter = {
-  findExistingSourceUrls(sourceUrls: string[]): Promise<Set<string>>
-  upsert(events: EventInsert[]): Promise<void>
+  upsert(events: EventInsert[]): Promise<IngestionResult>
 }
 
 function toEventInsert(candidate: ParsedCandidate): EventInsert {
@@ -39,21 +39,10 @@ function toEventInsert(candidate: ParsedCandidate): EventInsert {
     source_channel: candidate.sourceChannel,
     source_published_at: candidate.sourcePublishedAt,
     status: candidate.status,
-    external_id: candidate.sourceUrl,
   }
 }
 
 export async function ingestCandidates(candidates: ParsedCandidate[], writer: EventWriter) {
-  const events = [...new Map(candidates.map((candidate) => [candidate.sourceUrl, toEventInsert(candidate)])).values()]
-  const existing = await writer.findExistingSourceUrls(events.map((event) => event.source_url))
-
-  if (events.length > 0) {
-    await writer.upsert(events)
-  }
-
-  return events.reduce((result, event) => ({
-    created: result.created + (existing.has(event.source_url) ? 0 : 1),
-    updated: result.updated + (existing.has(event.source_url) ? 1 : 0),
-    review: result.review + (event.status === 'needs_review' ? 1 : 0),
-  }), { created: 0, updated: 0, review: 0 })
+  if (candidates.length === 0) return { created: 0, updated: 0, review: 0 }
+  return writer.upsert(candidates.map(toEventInsert))
 }

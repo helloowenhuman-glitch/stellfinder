@@ -25,7 +25,8 @@ const rawCandidateSchema = z.object({
   const isOfficialSite = source.hostname === 'stellive.me' || source.hostname.endsWith('.stellive.me')
   const isX = ['x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'].includes(source.hostname)
 
-  if ((candidate.sourceChannel === 'official-site' && !isOfficialSite)
+  if (!['https:', 'http:'].includes(source.protocol)
+    || (candidate.sourceChannel === 'official-site' && !isOfficialSite)
     || (candidate.sourceChannel === 'official-x' && !isX)) {
     context.addIssue({
       code: 'custom',
