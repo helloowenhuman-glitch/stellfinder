@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { getDdayLabel, getMonthGrid, isUpcomingWithinFifteenDays, toDateKey } from '@/lib/calendar'
+import { formatKoreaDateTime, getDdayLabel, getKoreaDateKey, getMonthGrid, isUpcomingWithinFifteenDays, toDateKey } from '@/lib/calendar'
 import type { EventRecord } from '@/lib/domain'
 
 test('August 2026 grid starts on Sunday and has six weeks', () => {
@@ -34,6 +34,13 @@ const saleEvent: EventRecord = {
 test('shows a sale countdown from the Korean calendar date through D-DAY', () => {
   expect(getDdayLabel(saleEvent, '2026-08-07')).toBe('D-31')
   expect(getDdayLabel(saleEvent, '2026-09-07')).toBe('D-DAY')
+})
+
+test('uses the Korean date and time for UTC events around midnight', () => {
+  expect(formatKoreaDateTime('2026-10-22T15:00:00Z')).toBe('2026-10-23 00:00')
+  expect(formatKoreaDateTime('2026-11-01T14:59:00Z')).toBe('2026-11-01 23:59')
+  expect(getKoreaDateKey('2026-10-22T15:00:00Z')).toBe('2026-10-23')
+  expect(getDdayLabel({ ...saleEvent, endAt: '2026-10-22T15:00:00Z' }, '2026-10-23')).toBe('D-DAY')
 })
 
 test('includes only events with fifteen or fewer days remaining in the upcoming view', () => {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { CalendarPage } from '@/components/calendar/CalendarPage'
 
@@ -14,6 +14,140 @@ afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+})
+
+test('supports arrow navigation while keeping inputs and dialogs in control', async () => {
+  render(<CalendarPage todayKey="2026-11-21" />)
+  const month = screen.getByRole('button', { name: '월 선택 열기' })
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  expect(month).toHaveTextContent('2026.12')
+  fireEvent.keyDown(window, { key: 'ArrowLeft' })
+  expect(month).toHaveTextContent('2026.11')
+
+  fireEvent.click(month)
+  screen.getByRole('spinbutton', { name: '연도 선택' }).focus()
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  expect(month).toHaveTextContent('2026.11')
+  fireEvent.click(screen.getByRole('button', { name: '취소' }))
+
+  const input = document.createElement('input')
+  document.body.append(input)
+  try {
+    input.focus()
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    expect(month).toHaveTextContent('2026.11')
+  } finally {
+    input.remove()
+  }
+
+  await waitFor(() => expect(screen.queryByText('캘린더 로드중')).not.toBeInTheDocument())
+  fireEvent.click(screen.getByRole('button', { name: '2026-11-21 일정 열기' }))
+  screen.getByRole('button', { name: '닫기' }).focus()
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  expect(month).toHaveTextContent('2026.11')
+  fireEvent.click(screen.getByRole('button', { name: '닫기' }))
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  expect(month).toHaveTextContent('2026.12')
+})
+
+test('navigates with buttons and filter chips focused, including inside the month picker', () => {
+  render(<CalendarPage todayKey="2026-11-21" />)
+  const month = screen.getByRole('button', { name: '월 선택 열기' })
+  month.focus()
+  fireEvent.keyDown(month, { key: 'ArrowRight' })
+  expect(month).toHaveTextContent('2026.12')
+
+  const filter = screen.getByRole('button', { name: '굿즈' })
+  fireEvent.click(filter)
+  filter.focus()
+  fireEvent.keyDown(filter, { key: 'ArrowLeft' })
+  expect(month).toHaveTextContent('2026.11')
+
+  fireEvent.click(month)
+  const monthList = screen.getByRole('button', { name: '월 목록 열기' })
+  monthList.focus()
+  fireEvent.keyDown(monthList, { key: 'ArrowRight' })
+  expect(month).toHaveTextContent('2026.12')
+})
+
+test.each(['input', 'textarea', 'select', 'contenteditable'])('preserves arrow keys only while %s is focused', (kind) => {
+  render(<CalendarPage todayKey="2026-11-21" />)
+  const month = screen.getByRole('button', { name: '월 선택 열기' })
+  const editor = document.createElement(kind === 'contenteditable' ? 'div' : kind)
+  if (kind === 'contenteditable') {
+    editor.setAttribute('contenteditable', 'true')
+    editor.tabIndex = 0
+  }
+  document.body.append(editor)
+  try {
+    editor.focus()
+    expect(editor).toHaveFocus()
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(month).toHaveTextContent('2026.11')
+    month.focus()
+    fireEvent.keyDown(editor, { key: 'ArrowRight' })
+    expect(month).toHaveTextContent('2026.12')
+  } finally {
+    editor.remove()
+  }
+})
+
+test.each(['role', 'contenteditable'])('allows navigation from a non-editable %s element', (kind) => {
+  render(<CalendarPage todayKey="2026-11-21" />)
+  const element = document.createElement('div')
+  element.setAttribute(kind, kind === 'role' ? 'textbox' : 'false')
+  element.tabIndex = 0
+  document.body.append(element)
+  try {
+    element.focus()
+    fireEvent.keyDown(element, { key: 'ArrowRight' })
+    expect(screen.getByRole('button', { name: '월 선택 열기' })).toHaveTextContent('2026.12')
+  } finally {
+    element.remove()
+  }
+})
+
+test('changes months only for a sufficiently horizontal swipe', () => {
+  render(<CalendarPage todayKey="2026-11-21" />)
+  const calendar = screen.getByRole('region', { name: '2026년 11월 일정' }).parentElement!
+  const month = screen.getByRole('button', { name: '월 선택 열기' })
+  const swipe = (x: number, y: number) => {
+    fireEvent.touchStart(calendar, { touches: [{ identifier: 1, clientX: 250, clientY: 100 }] })
+    fireEvent.touchMove(calendar, { touches: [{ identifier: 1, clientX: x, clientY: y }] })
+    fireEvent.touchEnd(calendar, { changedTouches: [{ identifier: 1, clientX: x, clientY: y }] })
+  }
+
+  swipe(230, 200)
+  expect(month).toHaveTextContent('2026.11')
+  swipe(200, 100)
+  expect(month).toHaveTextContent('2026.11')
+  swipe(100, 120)
+  expect(month).toHaveTextContent('2026.12')
+  swipe(400, 100)
+  expect(month).toHaveTextContent('2026.11')
+  fireEvent.click(screen.getByRole('button', { name: '달력 오른쪽 다음 달' }))
+  expect(month).toHaveTextContent('2026.12')
+})
+
+test('places a UTC event on its Korean date and shows Korean times in the detail', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json({
+    month: new URL(url, 'https://example.com').searchParams.get('month'), version: 1,
+    events: [{
+      id: 'kst-popup', title: 'KST 팝업', category: 'offline', startAt: '2026-10-22T15:00:00Z',
+      endAt: '2026-11-01T14:59:00Z', participants: ['스텔라이브 단체'],
+      displayColor: '#8C6CFF', sourceUrl: 'https://stellive.me/news/kst', sourceChannel: 'official-site',
+    }],
+  })))
+  render(<CalendarPage todayKey="2026-10-21" />)
+  const bars = await screen.findAllByText('KST 팝업')
+  expect(bars[0]).toHaveStyle({ gridColumn: '6 / span 2' })
+  fireEvent.click(bars[0])
+  expect(screen.getByRole('dialog', { name: '2026-10-23 일정' })).toBeVisible()
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'KST 팝업' }))
+  expect(screen.getByText('2026-10-23 00:00 ~ 2026-11-01 23:59 (KST)')).toBeVisible()
+  screen.getByRole('button', { name: '닫기' }).focus()
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  expect(screen.getByRole('button', { name: '월 선택 열기' })).toHaveTextContent('2026.10')
 })
 
 test('keeps late month responses out of the current grid and retries a failed load', async () => {
@@ -284,6 +418,9 @@ test('opens the official profile from a birthday badge', async () => {
 
   expect(screen.getByRole('dialog', { name: '하나코 나나 생일 상세' })).toBeVisible()
   expect(screen.getByText('하나코 나나의 생일입니다.')).toBeVisible()
+  screen.getByRole('button', { name: '닫기' }).focus()
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  expect(screen.getByRole('button', { name: '월 선택 열기' })).toHaveTextContent('2026.08')
   expect(screen.getByRole('link', { name: '나무위키에서 보기' })).toHaveAttribute('href', 'https://namu.wiki/w/%ED%95%98%EB%82%98%EC%BD%94%20%EB%82%98%EB%82%98')
 })
 

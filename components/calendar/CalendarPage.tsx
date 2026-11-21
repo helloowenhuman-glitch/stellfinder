@@ -1,9 +1,9 @@
 'use client'
 
-import { useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type TouchEvent } from 'react'
 import { MonthGrid } from '@/components/calendar/MonthGrid'
 import { useMonthEvents } from '@/components/calendar/useMonthEvents'
-import { getCalendarEventTitle, getDdayLabel, getKoreaDateKey, isUpcomingWithinFifteenDays, toDateKey } from '@/lib/calendar'
+import { formatKoreaDateTime, getCalendarEventTitle, getDdayLabel, getKoreaDateKey, isUpcomingWithinFifteenDays, toDateKey } from '@/lib/calendar'
 import type { EventCategory, EventRecord } from '@/lib/domain'
 import { MEMBER_BIRTHDAYS, type MemberBirthday } from '@/lib/member-birthdays'
 import { MEMBER_COLORS, type Participant } from '@/lib/member-colors'
@@ -36,20 +36,25 @@ function getInitialCalendarMonth(todayKey?: string) {
 }
 
 function occursOn(event: EventRecord, dateKey: string) {
-  const start = event.startAt.slice(0, 10)
-  const end = event.endAt?.slice(0, 10) ?? start
+  const start = getKoreaDateKey(event.startAt)
+  const end = event.endAt ? getKoreaDateKey(event.endAt) : start
 
   return start <= dateKey && dateKey <= end
 }
 
 function upcomingDateKey(event: EventRecord) {
-  return (event.category === 'goods' && event.endAt ? event.endAt : event.startAt).slice(0, 10)
+  return getKoreaDateKey(event.category === 'goods' && event.endAt ? event.endAt : event.startAt)
 }
 
 function formatPeriod(event: EventRecord) {
-  const end = event.endAt ? ` ~ ${event.endAt.slice(0, 16).replace('T', ' ')}` : ''
+  const end = event.endAt ? ` ~ ${formatKoreaDateTime(event.endAt)}` : ''
 
-  return `${event.startAt.slice(0, 16).replace('T', ' ')}${end}`
+  return `${formatKoreaDateTime(event.startAt)}${end} (KST)`
+}
+
+function isEditing(target: EventTarget | null) {
+  return target instanceof HTMLElement
+    && Boolean(target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))
 }
 
 function EventButton({ event, onSelect, todayKey }: { event: EventRecord; onSelect: (event: EventRecord) => void; todayKey: string }) {
@@ -125,6 +130,8 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [selectedEvent, setSelectedEvent] = useState<EventRecord | null>(null)
   const [selectedBirthday, setSelectedBirthday] = useState<MemberBirthday | null>(null)
+  const swipeStart = useRef<{ x: number; y: number; id: number } | null>(null)
+  const suppressClickUntil = useRef(0)
   const monthKey = toDateKey(month).slice(0, 7)
   const { events, isLoading, hasError, retry } = useMonthEvents(monthKey, FIRST_CALENDAR_MONTH, Boolean(resolvedTodayKey))
 
@@ -155,6 +162,55 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
   const changeMonth = (offset: number) => {
     const next = new Date(month.getFullYear(), month.getMonth() + offset, 1)
     if (next >= FIRST_CALENDAR_MONTH) selectMonth(next)
+  }
+  const isDetailDialogOpen = Boolean(selectedDate || selectedEvent || selectedBirthday)
+  const isDialogOpen = isMonthPickerOpen || isDetailDialogOpen
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (view !== 'calendar' || isDetailDialogOpen || event.defaultPrevented || event.repeat
+        || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+        || isEditing(document.activeElement)) return
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+
+      event.preventDefault()
+      const offset = event.key === 'ArrowLeft' ? -1 : 1
+      const next = new Date(month.getFullYear(), month.getMonth() + offset, 1)
+      if (next >= FIRST_CALENDAR_MONTH) setMonth(next)
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isDetailDialogOpen, month, view])
+
+  const startSwipe = (event: TouchEvent<HTMLDivElement>) => {
+    swipeStart.current = null
+    if (isDialogOpen || isEditing(document.activeElement) || event.touches.length !== 1) return
+    const touch = event.touches[0]
+    swipeStart.current = { x: touch.clientX, y: touch.clientY, id: touch.identifier }
+  }
+  const moveSwipe = (event: TouchEvent<HTMLDivElement>) => {
+    const start = swipeStart.current
+    if (!start) return
+    const touch = event.touches[0]
+    if (event.touches.length !== 1 || touch.identifier !== start.id
+      || (Math.abs(touch.clientY - start.y) > 12
+        && Math.abs(touch.clientY - start.y) > Math.abs(touch.clientX - start.x))) {
+      swipeStart.current = null
+    }
+  }
+  const endSwipe = (event: TouchEvent<HTMLDivElement>) => {
+    const start = swipeStart.current
+    swipeStart.current = null
+    if (!start || isDialogOpen || isEditing(document.activeElement) || event.changedTouches.length !== 1) return
+    const touch = event.changedTouches[0]
+    const horizontal = touch.clientX - start.x
+    const vertical = touch.clientY - start.y
+    if (touch.identifier !== start.id || Math.abs(horizontal) < 80
+      || Math.abs(horizontal) < Math.abs(vertical) * 1.5) return
+
+    suppressClickUntil.current = performance.now() + 400
+    changeMonth(horizontal < 0 ? 1 : -1)
   }
   const openMonthPicker = () => {
     setDraftYear(month.getFullYear())
@@ -217,7 +273,26 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
           </div>
         )}
         {view === 'calendar' ? (
-          <MonthGrid birthdays={isLoading ? [] : visibleBirthdays} year={month.getFullYear()} monthIndex={month.getMonth()} events={filteredEvents} onSelectBirthday={setSelectedBirthday} onSelectDate={isLoading ? undefined : setSelectedDate} onSelectEvent={setSelectedEvent} todayKey={resolvedTodayKey} />
+          <div className="grid grid-cols-1 items-center lg:grid-cols-[2rem_minmax(0,1fr)_2rem] lg:gap-2">
+            <button aria-label="달력 왼쪽 이전 달" className="hidden h-12 rounded-lg text-3xl text-[#6847B3] disabled:opacity-30 lg:block" disabled={isFirstCalendarMonth} onClick={() => changeMonth(-1)} type="button">{'<'}</button>
+            <div
+              className="min-w-0"
+              style={{ touchAction: 'pan-y pinch-zoom' }}
+              onTouchStart={startSwipe}
+              onTouchMove={moveSwipe}
+              onTouchEnd={endSwipe}
+              onTouchCancel={() => { swipeStart.current = null }}
+              onClickCapture={(event) => {
+                if (performance.now() < suppressClickUntil.current) {
+                  event.preventDefault()
+                  event.stopPropagation()
+                }
+              }}
+            >
+              <MonthGrid birthdays={isLoading ? [] : visibleBirthdays} year={month.getFullYear()} monthIndex={month.getMonth()} events={filteredEvents} onSelectBirthday={setSelectedBirthday} onSelectDate={isLoading ? undefined : setSelectedDate} onSelectEvent={setSelectedEvent} todayKey={resolvedTodayKey} />
+            </div>
+            <button aria-label="달력 오른쪽 다음 달" className="hidden h-12 rounded-lg text-3xl text-[#6847B3] lg:block" onClick={() => changeMonth(1)} type="button">{'>'}</button>
+          </div>
         ) : (
           !isLoading && !hasError && <section aria-label="다가오는 일정" className="rounded-xl border border-slate-200 bg-white p-4">
             {upcomingEvents.length === 0 ? <p className="text-sm text-slate-500">앞으로 15일 안에 챙길 일정이 없습니다.</p> : (

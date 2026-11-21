@@ -6,6 +6,7 @@ const participantNames = Object.keys(MEMBER_COLORS) as [Participant, ...Particip
 
 const rawCandidateSchema = z.object({
   title: z.string().trim().min(1).max(160),
+  sourceTitle: z.string().trim().min(1).max(160).nullable().optional().default(null),
   category: z.enum(EVENT_CATEGORIES),
   startAt: z.string().datetime({ offset: true }),
   endAt: z.string().datetime({ offset: true }).nullable().optional(),
@@ -46,6 +47,7 @@ const rawCandidateSchema = z.object({
 
 export type ParsedCandidate = {
   title: string
+  sourceTitle: string | null
   category: EventCategory
   startAt: string
   endAt: string | null

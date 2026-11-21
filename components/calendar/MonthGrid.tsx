@@ -33,8 +33,8 @@ function getWeekEventSegments(events: EventRecord[], week: Date[]): WeekEventSeg
   const weekEnd = toDateKey(week[week.length - 1])
 
   const segments = events.flatMap((event) => {
-    const start = event.startAt.slice(0, 10)
-    const end = event.endAt?.slice(0, 10) ?? start
+    const start = getKoreaDateKey(event.startAt)
+    const end = event.endAt ? getKoreaDateKey(event.endAt) : start
 
     if (start > weekEnd || end < weekStart) {
       return []
@@ -77,7 +77,7 @@ function getWeekBirthdaySegments(birthdays: MemberBirthday[], week: Date[]): Wee
   })
 }
 
-export function MonthGrid({ year, monthIndex, events, birthdays = [], onSelectEvent, onSelectBirthday, onSelectDate, todayKey = getKoreaDateKey() }: MonthGridProps) {
+export function MonthGrid({ year, monthIndex, events, birthdays = [], onSelectBirthday, onSelectDate, todayKey = getKoreaDateKey() }: MonthGridProps) {
   const dates = getMonthGrid(year, monthIndex)
   const weeks = Array.from({ length: dates.length / 7 }, (_, index) => dates.slice(index * 7, index * 7 + 7))
 
@@ -136,7 +136,7 @@ export function MonthGrid({ year, monthIndex, events, birthdays = [], onSelectEv
                   <button
                     className="pointer-events-auto w-full truncate rounded-md border px-2 py-1 text-center text-xs font-semibold"
                     key={`${segment.event.id}-${toDateKey(week[0])}`}
-                    onClick={() => onSelectDate?.(segment.event.startAt.slice(0, 10))}
+                    onClick={() => onSelectDate?.(getKoreaDateKey(segment.event.startAt))}
                     style={{ backgroundColor: `${segment.event.displayColor}20`, borderColor: `${segment.event.displayColor}55`, color: segment.event.displayColor, gridColumn: `${segment.startColumn} / span ${segment.span}`, gridRow: segment.row + 1 }}
                     type="button"
                   >

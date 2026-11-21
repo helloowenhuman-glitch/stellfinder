@@ -169,7 +169,7 @@ test('uses only the rendered event rows when placing birthdays', () => {
     ...popupEvent,
     id: `separate-${day}`,
     title: `Separate event ${day}`,
-    startAt: `2026-08-${day}T00:00:00+09:00`,
+    startAt: `2026-08-${String(day).padStart(2, '0')}T00:00:00+09:00`,
     endAt: null,
   }))
   const birthday: MemberBirthday = {

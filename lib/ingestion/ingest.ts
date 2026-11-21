@@ -2,6 +2,7 @@ import type { ParsedCandidate } from '@/lib/ingestion/schema'
 
 export type EventInsert = {
   title: string
+  source_title: string | null
   category: ParsedCandidate['category']
   start_at: string
   end_at: string | null
@@ -26,6 +27,7 @@ export type EventWriter = {
 function toEventInsert(candidate: ParsedCandidate): EventInsert {
   return {
     title: candidate.title,
+    source_title: candidate.sourceTitle,
     category: candidate.category,
     start_at: candidate.startAt,
     end_at: candidate.endAt,
