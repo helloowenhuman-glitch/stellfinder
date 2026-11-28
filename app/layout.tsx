@@ -14,11 +14,15 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://stellfinder.vercel.app"),
-  title: "STELLFINDER",
+  title: "StellFinder",
   description: "스텔라이브 굿즈·공연·콜라보 일정을 한눈에 보는 비공식 팬 캘린더",
   openGraph: {
-    title: "STELLFINDER",
+    title: "StellFinder",
+    siteName: "StellFinder",
     description: "스텔라이브 굿즈·공연·콜라보 일정을 한눈에 보는 비공식 팬 캘린더",
+  },
+  twitter: {
+    title: "StellFinder",
   },
 };
 

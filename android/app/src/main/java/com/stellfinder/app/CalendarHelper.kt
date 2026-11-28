@@ -33,7 +33,7 @@ class CalendarHelper(context: Context) {
         val operations = arrayListOf(
             ContentProviderOperation.newDelete(Events.CONTENT_URI)
                 .withSelection(
-                    "${Events.CALENDAR_ID} = ? AND ${Events.DESCRIPTION} = ?",
+                    "${Events.CALENDAR_ID} = ? AND ${Events.DESCRIPTION} = ? COLLATE NOCASE",
                     arrayOf(calendarId.toString(), TEST_DESCRIPTION),
                 )
                 .build(),
@@ -54,6 +54,7 @@ class CalendarHelper(context: Context) {
         val values = ContentValues().apply {
             put(Calendars.VISIBLE, 1)
             put(Calendars.SYNC_EVENTS, 1)
+            put(Calendars.CALENDAR_DISPLAY_NAME, CALENDAR_NAME)
         }
         resolver.query(
             Calendars.CONTENT_URI,
@@ -79,7 +80,7 @@ class CalendarHelper(context: Context) {
             put(Calendars.CALENDAR_TIME_ZONE, zone.id)
         }
         val uri = checkNotNull(resolver.insert(syncAdapterUri(Calendars.CONTENT_URI), values)) {
-            "Unable to create STELLFINDER test calendar"
+            "Unable to create StellFinder test calendar"
         }
         return ContentUris.parseId(uri)
     }
@@ -110,8 +111,8 @@ class CalendarHelper(context: Context) {
 
     private companion object {
         const val ACCOUNT_NAME = "com.stellfinder.app.calendar.test"
-        const val CALENDAR_NAME = "STELLFINDER"
-        const val TEST_DESCRIPTION = "STELLFINDER Now Brief calendar test"
-        const val CALENDAR_SELECTION = "${Calendars.ACCOUNT_NAME} = ? AND ${Calendars.ACCOUNT_TYPE} = ? AND ${Calendars.NAME} = ?"
+        const val CALENDAR_NAME = "StellFinder"
+        const val TEST_DESCRIPTION = "StellFinder Now Brief calendar test"
+        const val CALENDAR_SELECTION = "${Calendars.ACCOUNT_NAME} = ? AND ${Calendars.ACCOUNT_TYPE} = ? AND ${Calendars.NAME} = ? COLLATE NOCASE"
     }
 }

@@ -175,7 +175,7 @@ test('keeps late month responses out of the current grid and retries a failed lo
   }))
 
   render(<CalendarPage todayKey="2026-08-07" />)
-  const navigation = within(screen.getByText('STELLFINDER').closest('header')!)
+  const navigation = within(screen.getByText('StellFinder').closest('header')!)
   const next = navigation.getByRole('button', { name: '다음 달' })
   const previous = navigation.getByRole('button', { name: '이전 달' })
   expect(await screen.findByText('8월 공지')).toBeVisible()
@@ -213,7 +213,7 @@ test('centers the calendar and upcoming view switch below the month heading', ()
 test('keeps the month selector centered in the mobile header', () => {
   render(<CalendarPage todayKey="2026-08-07" />)
 
-  const header = screen.getByText('STELLFINDER').closest('header')
+  const header = screen.getByText('StellFinder').closest('header')
 
   expect(header).toHaveClass('grid-cols-[1fr_auto_1fr]')
   expect(screen.getByRole('button', { name: '월 선택 열기' })).toBeVisible()

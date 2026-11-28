@@ -2,7 +2,7 @@ package com.stellfinder.app
 
 import android.content.SharedPreferences
 
-const val STELLFINDER_PREFERENCES_NAME = "stellfinder_preferences"
+const val APP_PREFERENCES_NAME = "stellfinder_preferences"
 
 enum class NotificationCategory(val apiValue: String, val label: String) {
     PERFORMANCE("performance", "공연"),

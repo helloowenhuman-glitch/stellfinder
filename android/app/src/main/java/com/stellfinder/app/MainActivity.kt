@@ -43,7 +43,7 @@ class MainActivity : Activity() {
             setPadding(dp(16), dp(4), dp(8), dp(4))
         }
         val title = TextView(this).apply {
-            text = "Stellfinder"
+            text = "StellFinder"
             textSize = 18f
             setTextColor(Color.rgb(16, 43, 82))
             setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -120,7 +120,7 @@ class MainActivity : Activity() {
         if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
     }
 
-    private val preferences by lazy { getSharedPreferences(STELLFINDER_PREFERENCES_NAME, MODE_PRIVATE) }
+    private val preferences by lazy { getSharedPreferences(APP_PREFERENCES_NAME, MODE_PRIVATE) }
 
     private fun currentLinkOpenMode(): LinkOpenMode =
         LinkOpenMode.fromStoredValue(preferences.getString(LINK_MODE_KEY, null)).orElse(LinkOpenMode.IN_APP)
@@ -245,11 +245,11 @@ class MainActivity : Activity() {
                 when (action) {
                     CalendarTestAction.INSERT -> {
                         helper.insertTestEvents()
-                        "STELLFINDER 캘린더에 테스트 일정 3개를 넣었습니다."
+                        "StellFinder 캘린더에 테스트 일정 3개를 넣었습니다."
                     }
                     CalendarTestAction.CLEAR -> {
                         helper.clearTestCalendar()
-                        "STELLFINDER 테스트 캘린더를 삭제했습니다."
+                        "StellFinder 테스트 캘린더를 삭제했습니다."
                     }
                 }
             } catch (error: Exception) {

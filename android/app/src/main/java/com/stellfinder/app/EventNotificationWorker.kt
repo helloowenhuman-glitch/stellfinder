@@ -50,7 +50,7 @@ fun cancelEventNotifications(context: Context) {
 
 class EventNotificationWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
     override fun doWork(): Result {
-        val preferences = applicationContext.getSharedPreferences(STELLFINDER_PREFERENCES_NAME, Context.MODE_PRIVATE)
+        val preferences = applicationContext.getSharedPreferences(APP_PREFERENCES_NAME, Context.MODE_PRIVATE)
         val selection = NotificationSettings.read(preferences)
         if (!selection.isEnabled || !canPostNotifications()) return Result.success()
 
@@ -133,7 +133,7 @@ class EventNotificationWorker(context: Context, parameters: WorkerParameters) : 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 NOTIFICATION_CHANNEL_ID,
-                "Stellfinder 일정 알림",
+                "StellFinder 일정 알림",
                 NotificationManager.IMPORTANCE_DEFAULT,
             )
             applicationContext.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)

@@ -236,7 +236,7 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
     <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 md:px-8">
       <div className="mx-auto max-w-7xl">
         <header className="mb-8 grid grid-cols-[1fr_auto_1fr] items-center gap-y-3 md:gap-5">
-          <p className="col-span-3 text-2xl font-black tracking-[0.12em] md:col-span-1">STELLFINDER</p>
+          <p className="col-span-3 text-2xl font-black tracking-[0.12em] md:col-span-1">StellFinder</p>
           <div className="col-start-2 flex items-center justify-center gap-5 text-2xl font-bold md:col-start-auto"><button aria-label="이전 달" className="disabled:cursor-not-allowed disabled:opacity-30" disabled={isFirstCalendarMonth} onClick={() => changeMonth(-1)} type="button">‹</button><h1><button aria-label="월 선택 열기" className="rounded-md px-2 py-1 hover:bg-slate-100" onClick={openMonthPicker} type="button">{month.getFullYear()}.{String(month.getMonth() + 1).padStart(2, '0')}</button></h1><button aria-label="다음 달" onClick={() => changeMonth(1)} type="button">›</button></div>
           <div aria-hidden="true" className="hidden md:block" />
         </header>
@@ -244,7 +244,7 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
           <button className={view === 'calendar' ? 'rounded-lg bg-[#8C6CFF] px-5 py-2 text-sm font-semibold text-white' : 'rounded-lg border border-slate-200 bg-white px-5 py-2 text-sm font-semibold text-slate-600'} onClick={() => setView('calendar')} type="button">캘린더 보기</button>
           <button className={view === 'upcoming' ? 'rounded-lg bg-[#8C6CFF] px-5 py-2 text-sm font-semibold text-white' : 'rounded-lg border border-slate-200 bg-white px-5 py-2 text-sm font-semibold text-slate-600'} onClick={() => setView('upcoming')} type="button">다가오는 일정 보기</button>
         </nav>
-        <nav className="mb-4 flex flex-wrap gap-2" aria-label="행사 유형 필터">
+        <nav className="mb-4 flex flex-wrap justify-center gap-2" aria-label="행사 유형 필터">
           {(Object.keys(CATEGORY_LABELS) as ('all' | EventCategory)[]).map((key) => <button className={category === key ? 'rounded-lg bg-[#8C6CFF] px-5 py-2 text-sm font-semibold text-white' : 'rounded-lg border border-slate-200 bg-white px-5 py-2 text-sm font-semibold text-slate-600'} key={key} onClick={() => setCategory(key)} type="button">{CATEGORY_LABELS[key]}</button>)}
           <div className="relative">
             <button
