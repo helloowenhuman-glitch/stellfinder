@@ -179,7 +179,7 @@ test('keeps late month responses out of the current grid and retries a failed lo
   const next = navigation.getByRole('button', { name: '다음 달' })
   const previous = navigation.getByRole('button', { name: '이전 달' })
   expect(await screen.findByText('8월 공지')).toBeVisible()
-  expect(fetch).toHaveBeenCalledWith('/api/events?month=2026-09', { cache: 'no-store' })
+  await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/events?month=2026-09', { cache: 'no-store' }))
   fireEvent.click(next)
   expect(screen.getByText('캘린더 로드중')).toBeVisible()
   expect(screen.queryByText('8월 공지')).not.toBeInTheDocument()
@@ -375,7 +375,7 @@ test('shows only D-15 events in the upcoming view', async () => {
   expect(screen.queryByText('나중 굿즈 D-31')).not.toBeInTheDocument()
 })
 
-test('opens a date agenda before the event detail actions', async () => {
+test('returns from event detail to the same date agenda and closes it with Escape', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
     ok: true,
     json: async () => ({ month: '2026-08', version: 1, events: [{
@@ -391,12 +391,18 @@ test('opens a date agenda before the event detail actions', async () => {
   render(<CalendarPage todayKey="2026-08-07" />)
 
   await screen.findAllByText('마감 임박 굿즈 D-15')
-  fireEvent.click(screen.getByRole('button', { name: '2026-08-07 일정 열기' }))
-  fireEvent.click(within(screen.getByRole('dialog', { name: '2026-08-07 일정' })).getByRole('button', { name: '마감 임박 굿즈 D-15' }))
+  fireEvent.click(screen.getByRole('button', { name: '2026-08-08 일정 열기' }))
+  const agenda = () => screen.getByRole('dialog', { name: '2026-08-08 일정' })
+  fireEvent.click(within(agenda()).getByRole('button', { name: '마감 임박 굿즈 D-15' }))
 
   expect(screen.getByRole('link', { name: '구매하기' })).toHaveAttribute('href', 'https://shop.example.jp/soon-sale')
   expect(screen.getByRole('link', { name: '공식 공지 보기' })).toHaveAttribute('href', 'https://stellive.me/news/soon-sale')
   expect(screen.getByRole('link', { name: '관련 공지' })).toHaveAttribute('href', 'https://x.com/stellive/status/1')
+  fireEvent.click(screen.getByRole('button', { name: '날짜별 일정 목록으로 돌아가기' }))
+  expect(agenda()).toBeVisible()
+  fireEvent.click(within(agenda()).getByRole('button', { name: '마감 임박 굿즈 D-15' }))
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
 test('keeps birthday badges visible across category filters and limits them to the chosen member', async () => {

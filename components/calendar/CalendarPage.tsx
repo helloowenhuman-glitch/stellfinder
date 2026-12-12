@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type TouchEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type TouchEvent } from 'react'
 import { MonthGrid } from '@/components/calendar/MonthGrid'
 import { useMonthEvents } from '@/components/calendar/useMonthEvents'
 import { formatKoreaDateTime, getCalendarEventTitle, getDdayLabel, getKoreaDateKey, isUpcomingWithinFifteenDays, toDateKey } from '@/lib/calendar'
@@ -70,46 +70,71 @@ function EventButton({ event, onSelect, todayKey }: { event: EventRecord; onSele
   )
 }
 
-function EventDetailDialog({ event, onClose, todayKey }: { event: EventRecord; onClose: () => void; todayKey: string }) {
-  const dday = getDdayLabel(event, todayKey)
-  const sourceLabel = event.sourceChannel === 'official-x' ? '공식 X 보기' : '공식 공지 보기'
-
+function ScheduleDialog({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/40 p-4" role="dialog" aria-modal="true" aria-label={`${event.title} 상세`}>
-      <section className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-        <button className="float-right text-slate-500" onClick={onClose} type="button" aria-label="닫기">×</button>
-        <p className="text-sm font-semibold" style={{ color: event.displayColor }}>{CATEGORY_LABELS[event.category]}{dday ? ` · ${dday}` : ''}</p>
-        <h2 className="mt-2 text-xl font-bold">{event.title}</h2>
-        <p className="mt-3 text-sm text-slate-600">{formatPeriod(event)}</p>
-        <p className="mt-2 text-sm text-slate-600">참여 멤버: {event.participants.join(', ')}</p>
-        {event.location && <p className="mt-2 text-sm text-slate-600">장소: {event.location}</p>}
-        {event.summary && <p className="mt-3 text-sm text-slate-600">{event.summary}</p>}
-        <div className="mt-5 flex flex-wrap gap-2">
-          {event.purchaseUrl && <a className="rounded-lg bg-[#6847B3] px-4 py-2 text-sm font-semibold text-white" href={event.purchaseUrl} rel="noreferrer" target="_blank">구매하기</a>}
-          <a className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-[#6847B3]" href={event.sourceUrl} rel="noreferrer" target="_blank">{sourceLabel}</a>
-          {event.links?.filter((link) => link !== event.sourceUrl).map((link) => (
-            <a className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-[#6847B3]" href={link} key={link} rel="noreferrer" target="_blank">관련 공지</a>
-          ))}
-        </div>
+    <div aria-label={label} aria-modal="true" className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/40 p-4" role="dialog">
+      <div aria-hidden="true" className="absolute inset-0 touch-none" onClick={onClose} />
+      <section className="relative max-h-full w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-6 shadow-xl">
+        <button aria-label="닫기" className="float-right text-slate-500" onClick={onClose} type="button">×</button>
+        {children}
       </section>
     </div>
   )
 }
 
-function BirthdayDetailDialog({ birthday, onClose }: { birthday: MemberBirthday; onClose: () => void }) {
+function AgendaBackButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      aria-label="날짜별 일정 목록으로 돌아가기"
+      className="-my-1 -ml-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-lg leading-none text-slate-600 hover:bg-slate-100"
+      onClick={onClick}
+      type="button"
+    >
+      <span aria-hidden="true">←</span>
+    </button>
+  )
+}
+
+function EventDetailDialog({ event, onClose, onBack, todayKey }: { event: EventRecord; onClose: () => void; onBack?: () => void; todayKey: string }) {
+  const dday = getDdayLabel(event, todayKey)
+  const sourceLabel = event.sourceChannel === 'official-x' ? '공식 X 보기' : '공식 공지 보기'
+
+  return (
+    <ScheduleDialog label={`${event.title} 상세`} onClose={onClose}>
+      <div className="flex items-center gap-1">
+        {onBack && <AgendaBackButton onClick={onBack} />}
+        <p className="text-sm font-semibold" style={{ color: event.displayColor }}>{CATEGORY_LABELS[event.category]}{dday ? ` · ${dday}` : ''}</p>
+      </div>
+      <h2 className="mt-2 text-xl font-bold">{event.title}</h2>
+      <p className="mt-3 text-sm text-slate-600">{formatPeriod(event)}</p>
+      <p className="mt-2 text-sm text-slate-600">참여 멤버: {event.participants.join(', ')}</p>
+      {event.location && <p className="mt-2 text-sm text-slate-600">장소: {event.location}</p>}
+      {event.summary && <p className="mt-3 text-sm text-slate-600">{event.summary}</p>}
+      <div className="mt-5 flex flex-wrap gap-2">
+        {event.purchaseUrl && <a className="rounded-lg bg-[#6847B3] px-4 py-2 text-sm font-semibold text-white" href={event.purchaseUrl} rel="noreferrer" target="_blank">구매하기</a>}
+        <a className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-[#6847B3]" href={event.sourceUrl} rel="noreferrer" target="_blank">{sourceLabel}</a>
+        {event.links?.filter((link) => link !== event.sourceUrl).map((link) => (
+          <a className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-[#6847B3]" href={link} key={link} rel="noreferrer" target="_blank">관련 공지</a>
+        ))}
+      </div>
+    </ScheduleDialog>
+  )
+}
+
+function BirthdayDetailDialog({ birthday, onClose, onBack }: { birthday: MemberBirthday; onClose: () => void; onBack?: () => void }) {
   const color = MEMBER_COLORS[birthday.member]
   const namuWikiUrl = `https://namu.wiki/w/${encodeURIComponent(birthday.member)}`
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/40 p-4" role="dialog" aria-modal="true" aria-label={`${birthday.member} 생일 상세`}>
-      <section className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-        <button aria-label="닫기" className="float-right text-slate-500" onClick={onClose} type="button">×</button>
+    <ScheduleDialog label={`${birthday.member} 생일 상세`} onClose={onClose}>
+      <div className="flex items-center gap-1">
+        {onBack && <AgendaBackButton onClick={onBack} />}
         <p className="text-sm font-semibold" style={{ color }}>생일</p>
-        <h2 className="mt-2 text-xl font-bold">{birthday.member}의 생일입니다.</h2>
-        <p className="mt-3 text-sm text-slate-600">{birthday.month}월 {birthday.day}일</p>
-        <a className="mt-5 inline-flex rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold" href={namuWikiUrl} rel="noreferrer" style={{ color }} target="_blank">나무위키에서 보기</a>
-      </section>
-    </div>
+      </div>
+      <h2 className="mt-2 text-xl font-bold">{birthday.member}의 생일입니다.</h2>
+      <p className="mt-3 text-sm text-slate-600">{birthday.month}월 {birthday.day}일</p>
+      <a className="mt-5 inline-flex rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold" href={namuWikiUrl} rel="noreferrer" style={{ color }} target="_blank">나무위키에서 보기</a>
+    </ScheduleDialog>
   )
 }
 
@@ -150,21 +175,57 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
     `${String(birthday.month).padStart(2, '0')}-${String(birthday.day).padStart(2, '0')}` === selectedDate.slice(5)
   )) : []
   const activeEvent = selectedEvent && events.find((event) => event.id === selectedEvent.id)
+  const activeBirthday = isLoading ? null : selectedBirthday
+  const activeDate = !isLoading && !activeEvent && !activeBirthday ? selectedDate : null
+  const isDetailDialogOpen = Boolean(activeDate || activeEvent || activeBirthday)
+  const isDialogOpen = isMonthPickerOpen || isDetailDialogOpen
+
+  const closeSchedule = useCallback(() => {
+    setSelectedDate(null)
+    setSelectedEvent(null)
+    setSelectedBirthday(null)
+  }, [])
+  const backToDate = selectedDate ? () => {
+    setSelectedEvent(null)
+    setSelectedBirthday(null)
+  } : undefined
 
   const isFirstCalendarMonth = month.getFullYear() === FIRST_CALENDAR_MONTH.getFullYear()
     && month.getMonth() === FIRST_CALENDAR_MONTH.getMonth()
   const selectMonth = (next: Date) => {
-    setSelectedDate(null)
-    setSelectedEvent(null)
-    setSelectedBirthday(null)
+    closeSchedule()
     setMonth(next)
   }
   const changeMonth = (offset: number) => {
     const next = new Date(month.getFullYear(), month.getMonth() + offset, 1)
     if (next >= FIRST_CALENDAR_MONTH) selectMonth(next)
   }
-  const isDetailDialogOpen = Boolean(selectedDate || selectedEvent || selectedBirthday)
-  const isDialogOpen = isMonthPickerOpen || isDetailDialogOpen
+  useEffect(() => {
+    if (!isDetailDialogOpen) return
+
+    const rootStyle = document.documentElement.style
+    const bodyStyle = document.body.style
+    const rootOverflow = rootStyle.overflowY
+    const bodyOverflow = bodyStyle.overflowY
+    const rootOverscroll = rootStyle.overscrollBehavior
+    rootStyle.overflowY = 'hidden'
+    bodyStyle.overflowY = 'hidden'
+    rootStyle.overscrollBehavior = 'none'
+
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) {
+        event.preventDefault()
+        closeSchedule()
+      }
+    }
+    window.addEventListener('keydown', onEscape)
+    return () => {
+      window.removeEventListener('keydown', onEscape)
+      rootStyle.overflowY = rootOverflow
+      bodyStyle.overflowY = bodyOverflow
+      rootStyle.overscrollBehavior = rootOverscroll
+    }
+  }, [closeSchedule, isDetailDialogOpen])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -176,12 +237,15 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
       event.preventDefault()
       const offset = event.key === 'ArrowLeft' ? -1 : 1
       const next = new Date(month.getFullYear(), month.getMonth() + offset, 1)
-      if (next >= FIRST_CALENDAR_MONTH) setMonth(next)
+      if (next >= FIRST_CALENDAR_MONTH) {
+        closeSchedule()
+        setMonth(next)
+      }
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isDetailDialogOpen, month, view])
+  }, [closeSchedule, isDetailDialogOpen, month, view])
 
   const startSwipe = (event: TouchEvent<HTMLDivElement>) => {
     swipeStart.current = null
@@ -335,9 +399,37 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
             </section>
           </div>
         )}
-        {!isLoading && selectedDate && <div className="fixed inset-0 z-20 flex items-center justify-center bg-slate-950/40 p-4" role="dialog" aria-modal="true" aria-label={`${selectedDate} 일정`}><section className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"><button className="float-right text-slate-500" onClick={() => setSelectedDate(null)} type="button" aria-label="닫기">×</button><h2 className="mb-4 text-xl font-bold">{selectedDate.replaceAll('-', '.')} 일정</h2>{selectedDateEvents.length === 0 && selectedDateBirthdays.length === 0 ? <p className="text-sm text-slate-500">등록된 행사가 없습니다.</p> : <div className="space-y-2">{selectedDateEvents.map((event) => <EventButton event={event} key={event.id} onSelect={(selected) => { setSelectedDate(null); setSelectedEvent(selected) }} todayKey={resolvedTodayKey} />)}{selectedDateBirthdays.map((birthday) => { const color = MEMBER_COLORS[birthday.member]; return <button aria-label={`${birthday.member} 생일`} className="w-full truncate rounded-full border px-3 py-2 text-left text-sm font-semibold" key={birthday.member} onClick={() => { setSelectedDate(null); setSelectedBirthday(birthday) }} style={{ backgroundColor: `${color}15`, borderColor: `${color}55`, color }} type="button">{birthday.member} 생일</button> })}</div>}</section></div>}
-        {activeEvent && <EventDetailDialog event={activeEvent} onClose={() => setSelectedEvent(null)} todayKey={resolvedTodayKey} />}
-        {!isLoading && selectedBirthday && <BirthdayDetailDialog birthday={selectedBirthday} onClose={() => setSelectedBirthday(null)} />}
+        {activeDate && (
+          <ScheduleDialog label={`${activeDate} 일정`} onClose={closeSchedule}>
+            <h2 className="mb-4 text-xl font-bold">{activeDate.replaceAll('-', '.')} 일정</h2>
+            {selectedDateEvents.length === 0 && selectedDateBirthdays.length === 0 ? (
+              <p className="text-sm text-slate-500">등록된 행사가 없습니다.</p>
+            ) : (
+              <div className="space-y-2">
+                {selectedDateEvents.map((event) => (
+                  <EventButton event={event} key={event.id} onSelect={setSelectedEvent} todayKey={resolvedTodayKey} />
+                ))}
+                {selectedDateBirthdays.map((birthday) => {
+                  const color = MEMBER_COLORS[birthday.member]
+                  return (
+                    <button
+                      aria-label={`${birthday.member} 생일`}
+                      className="w-full truncate rounded-full border px-3 py-2 text-left text-sm font-semibold"
+                      key={birthday.member}
+                      onClick={() => setSelectedBirthday(birthday)}
+                      style={{ backgroundColor: `${color}15`, borderColor: `${color}55`, color }}
+                      type="button"
+                    >
+                      {birthday.member} 생일
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </ScheduleDialog>
+        )}
+        {activeEvent && <EventDetailDialog event={activeEvent} onBack={backToDate} onClose={closeSchedule} todayKey={resolvedTodayKey} />}
+        {activeBirthday && <BirthdayDetailDialog birthday={activeBirthday} onBack={backToDate} onClose={closeSchedule} />}
       </div>
     </main>
   )
