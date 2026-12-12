@@ -37,6 +37,28 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <footer className="bg-slate-50 px-4 pb-8 pt-10 text-center text-xs leading-relaxed text-slate-500 md:pt-14">
           <div className="mx-auto max-w-3xl space-y-2">
             <p>
+              <a
+                className="inline-flex items-center gap-1.5 font-medium text-slate-600 underline underline-offset-2"
+                href="mailto:stellfinder@gmail.com"
+              >
+                <svg
+                  aria-hidden="true"
+                  className="size-4 shrink-0"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="1.75"
+                  viewBox="0 0 24 24"
+                >
+                  <rect x="3" y="5" width="18" height="14" rx="2" />
+                  <path d="m3 7 9 6 9-6" />
+                </svg>
+                stellfinder@gmail.com
+              </a>
+            </p>
+            <p>문의 · 오류 제보 · 삭제 요청은 위 메일로 보내 주세요.</p>
+            <p>
               StellFinder는 스텔라이브 팬이 개인적으로 운영하는 비공식 일정 캘린더이며, 주식회사 스텔라이브 및 소속 멤버와 관련이 없습니다.
             </p>
             <p>
