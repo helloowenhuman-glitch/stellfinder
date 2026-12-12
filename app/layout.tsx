@@ -34,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         {children}
-        <footer className="bg-slate-50 px-4 pb-8 pt-10 text-center text-xs leading-relaxed text-slate-500 md:pt-14">
+        <footer className="bg-slate-50 px-4 pb-8 pt-3 text-center text-xs leading-relaxed text-slate-500">
           <div className="mx-auto max-w-3xl space-y-2">
             <p>
               <a
