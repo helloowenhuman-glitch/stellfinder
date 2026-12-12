@@ -86,11 +86,13 @@ function AgendaBackButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       aria-label="날짜별 일정 목록으로 돌아가기"
-      className="-my-1 -ml-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-lg leading-none text-slate-600 hover:bg-slate-100"
+      className="-my-1 -ml-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100"
       onClick={onClick}
       type="button"
     >
-      <span aria-hidden="true">←</span>
+      <svg aria-hidden="true" className="h-4 w-4" fill="none" viewBox="0 0 24 24">
+        <path d="m15 5-7 7 7 7" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" />
+      </svg>
     </button>
   )
 }
