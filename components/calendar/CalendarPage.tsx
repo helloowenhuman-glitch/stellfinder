@@ -299,7 +299,7 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 md:px-8">
+    <main className="flex-1 bg-slate-50 px-4 py-8 text-slate-900 md:px-8">
       <div className="mx-auto max-w-7xl">
         <header className="mb-8 grid grid-cols-[1fr_auto_1fr] items-center gap-y-3 md:gap-5">
           <p className="col-span-3 text-2xl font-black tracking-[0.12em] md:col-span-1">StellFinder</p>

@@ -32,7 +32,28 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="ko"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <footer className="bg-slate-50 px-4 pb-8 pt-10 text-center text-xs leading-relaxed text-slate-500 md:pt-14">
+          <div className="mx-auto max-w-3xl space-y-2">
+            <p>
+              StellFinder는 스텔라이브 팬이 개인적으로 운영하는 비공식 일정 캘린더이며, 주식회사 스텔라이브 및 소속 멤버와 관련이 없습니다.
+            </p>
+            <p>
+              수익을 목적으로 하지 않으며, 일정 정보는 공식 공지를 바탕으로 정리하지만 오류가 있을 수 있습니다. 정확한 내용은 각 일정의{" "}
+              <a
+                className="font-medium text-slate-600 underline underline-offset-2"
+                href="https://stellive.me/news"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                공식 공지
+              </a>
+              를 확인해 주세요.
+            </p>
+          </div>
+        </footer>
+      </body>
     </html>
   );
 }
