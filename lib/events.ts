@@ -46,24 +46,36 @@ export function mapEventRow(row: EventRow): EventRecord {
   }
 }
 
+export async function listVerifiedEventsInRange(start: string, endExclusive: string): Promise<EventRecord[]> {
+  const supabase = createServerSupabaseClient()
+  const pageSize = 500
+  const events: EventRecord[] = []
+
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from('events')
+      .select('id,title,category,start_at,end_at,all_day,participants,display_color,location,summary,source_url,links,purchase_url,source_channel,source_published_at,status')
+      .eq('status', 'verified')
+      .lt('start_at', endExclusive)
+      .or(`and(end_at.is.null,start_at.gte.${start}),end_at.gte.${start}`)
+      .order('start_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(offset, offset + pageSize - 1)
+
+    if (error) {
+      throw new Error(`Unable to load events: ${error.message}`)
+    }
+
+    events.push(...(data as EventRow[]).map(mapEventRow))
+    if (data.length < pageSize) return events
+  }
+}
+
 export async function listVerifiedEventsForMonth(month: string): Promise<EventRecord[]> {
   const [year, monthNumber] = month.split('-').map(Number)
   const start = new Date(`${month}-01T00:00:00+09:00`).toISOString()
   const nextMonth = new Date(Date.UTC(year, monthNumber, 1) - 9 * 3_600_000).toISOString()
-  const supabase = createServerSupabaseClient()
-  const { data, error } = await supabase
-    .from('events')
-    .select('id,title,category,start_at,end_at,all_day,participants,display_color,location,summary,source_url,links,purchase_url,source_channel,source_published_at,status')
-    .eq('status', 'verified')
-    .lt('start_at', nextMonth)
-    .or(`and(end_at.is.null,start_at.gte.${start}),end_at.gte.${start}`)
-    .order('start_at', { ascending: true })
-
-  if (error) {
-    throw new Error(`Unable to load events: ${error.message}`)
-  }
-
-  return (data as EventRow[]).map(mapEventRow)
+  return listVerifiedEventsInRange(start, nextMonth)
 }
 
 export async function getCalendarVersion(): Promise<number> {
