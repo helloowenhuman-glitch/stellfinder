@@ -35,13 +35,14 @@ function escapeText(value: string) {
 function foldLine(line: string) {
   let result = ''
   let bytes = 0
-  for (const character of line) {
-    const width = Buffer.byteLength(character, 'utf8')
+  // Treat an escaped pair as one token so folding cannot separate it.
+  for (const [token] of line.matchAll(/\\[\s\S]|[\s\S]/gu)) {
+    const width = Buffer.byteLength(token, 'utf8')
     if (bytes + width > 75) {
       result += '\r\n '
       bytes = 1
     }
-    result += character
+    result += token
     bytes += width
   }
   return result
@@ -72,12 +73,12 @@ function eventLines(event: FeedEvent, stamp: string): string[] {
     lines.push(`DTSTART;VALUE=DATE:${startDay.replace(/-/g, '')}`)
     lines.push(`DTEND;VALUE=DATE:${shiftDateKey(lastDay, 1).replace(/-/g, '')}`)
   } else {
-    const start = formatUtc(new Date(event.startAt))
+    const startTime = new Date(event.startAt)
+    const start = formatUtc(startTime)
+    const endTime = event.endAt ? new Date(event.endAt) : new Date(startTime.getTime() + 2 * 60 * 60 * 1000)
+    const end = formatUtc(endTime)
     lines.push(`DTSTART:${start}`)
-    if (event.endAt) {
-      const end = formatUtc(new Date(event.endAt))
-      if (end > start) lines.push(`DTEND:${end}`)
-    }
+    if (end > start) lines.push(`DTEND:${end}`)
   }
 
   const category = CATEGORY_NAMES[event.category]
