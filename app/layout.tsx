@@ -13,7 +13,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://stellfinder.vercel.app"),
+  metadataBase: new URL("https://stellfinder.com"),
+  alternates: {
+    canonical: "/",
+  },
   title: "StellFinder",
   description: "스텔라이브 굿즈·공연·콜라보 일정을 한눈에 보는 비공식 팬 캘린더",
   openGraph: {
