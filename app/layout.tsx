@@ -17,6 +17,11 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/",
   },
+  verification: {
+    other: {
+      "naver-site-verification": "0cf30ed1df18782eeccfd0f398ebdef048affd6e",
+    },
+  },
   title: "StellFinder",
   description: "스텔라이브 굿즈·공연·콜라보 일정을 한눈에 보는 비공식 팬 캘린더",
   openGraph: {
