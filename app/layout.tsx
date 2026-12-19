@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { SITE_URL } from "@/lib/domain";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -12,25 +13,43 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const siteName = "StellFinder";
+const title = `${siteName} | 스텔라이브 일정 캘린더`;
+const description = "스텔라이브 공연, 굿즈 판매와 예약 마감, 콜라보, 오프라인 행사 일정을 멤버별로 확인하세요. 스텔파인더는 공식 공지를 바탕으로 팬이 운영하는 비공식 캘린더입니다.";
+const website = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: siteName,
+  alternateName: "스텔파인더",
+  url: SITE_URL,
+  inLanguage: "ko-KR",
+  description,
+};
+
 export const metadata: Metadata = {
-  metadataBase: new URL("https://stellfinder.com"),
+  metadataBase: new URL(SITE_URL),
   alternates: {
-    canonical: "/",
+    canonical: SITE_URL,
   },
   verification: {
     other: {
       "naver-site-verification": "0cf30ed1df18782eeccfd0f398ebdef048affd6e",
     },
   },
-  title: "StellFinder",
-  description: "스텔라이브 굿즈·공연·콜라보 일정을 한눈에 보는 비공식 팬 캘린더",
+  title,
+  description,
   openGraph: {
-    title: "StellFinder",
-    siteName: "StellFinder",
-    description: "스텔라이브 굿즈·공연·콜라보 일정을 한눈에 보는 비공식 팬 캘린더",
+    title,
+    description,
+    siteName,
+    type: "website",
+    locale: "ko_KR",
+    url: SITE_URL,
   },
   twitter: {
-    title: "StellFinder",
+    card: "summary_large_image",
+    title,
+    description,
   },
 };
 
@@ -41,6 +60,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(website).replace(/</g, "\\u003c") }}
+        />
         {children}
         <footer className="bg-slate-50 px-4 pb-8 pt-3 text-center text-xs leading-relaxed text-slate-500">
           <div className="mx-auto max-w-3xl space-y-2">

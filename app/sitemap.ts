@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/domain";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [{ url: "https://stellfinder.com/" }];
+  return [{ url: SITE_URL }];
 }

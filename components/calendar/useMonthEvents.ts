@@ -6,10 +6,13 @@ const EMPTY_EVENTS: EventRecord[] = []
 const VERSION_CHECK_INTERVAL = 30_000
 
 type CachedMonth = { version: number; events: EventRecord[] }
+export type InitialMonth = CachedMonth & { todayKey: string }
 
-export function useMonthEvents(monthKey: string, firstMonth: Date, enabled: boolean) {
-  const [months, setMonths] = useState(new Map<string, CachedMonth>())
-  const [version, setVersion] = useState(0)
+export function useMonthEvents(monthKey: string, firstMonth: Date, enabled: boolean, initialMonth?: InitialMonth) {
+  const [months, setMonths] = useState(() => new Map<string, CachedMonth>(
+    initialMonth ? [[initialMonth.todayKey.slice(0, 7), initialMonth]] : [],
+  ))
+  const [version, setVersion] = useState(initialMonth?.version ?? 0)
   const [failedMonth, setFailedMonth] = useState<{ key: string; version: number } | null>(null)
   const pending = useRef(new Map<string, Promise<void>>())
   const cached = months.get(monthKey)
@@ -36,6 +39,8 @@ export function useMonthEvents(monthKey: string, firstMonth: Date, enabled: bool
     const checkVisibleVersion = () => {
       if (document.visibilityState === 'visible') void checkVersion()
     }
+    // The pre-rendered month may predate the latest calendar update.
+    if (initialMonth) checkVisibleVersion()
     const interval = window.setInterval(checkVisibleVersion, VERSION_CHECK_INTERVAL)
     document.addEventListener('visibilitychange', checkVisibleVersion)
     window.addEventListener('focus', checkVisibleVersion)
@@ -45,7 +50,7 @@ export function useMonthEvents(monthKey: string, firstMonth: Date, enabled: bool
       document.removeEventListener('visibilitychange', checkVisibleVersion)
       window.removeEventListener('focus', checkVisibleVersion)
     }
-  }, [enabled])
+  }, [enabled, initialMonth])
 
   useEffect(() => {
     if (!enabled || hasError) return

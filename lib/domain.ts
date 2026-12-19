@@ -1,5 +1,7 @@
 import type { Participant } from '@/lib/member-colors'
 
+export const SITE_URL = 'https://stellfinder.com/'
+
 export const EVENT_CATEGORIES = ['performance', 'goods', 'collaboration', 'offline'] as const
 export const EVENT_STATUSES = ['verified', 'needs_review'] as const
 

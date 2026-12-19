@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { CalendarPage } from '@/components/calendar/CalendarPage'
 
@@ -14,6 +15,23 @@ afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+})
+
+test('includes the Korean calendar month and verified events in the initial HTML', () => {
+  const initialMonth = {
+    todayKey: '2026-12-01', version: 1,
+    events: [{
+      id: 'winter', title: '겨울 공연', category: 'performance' as const,
+      startAt: '2026-11-30T15:00:00Z', endAt: null, allDay: true,
+      participants: [], displayColor: '#6847B3', location: null, summary: '',
+      sourceUrl: 'https://stellive.me/news/winter', sourceChannel: 'official-site' as const,
+      sourcePublishedAt: null, status: 'verified' as const,
+    }],
+  }
+  const html = renderToStaticMarkup(<CalendarPage initialMonth={initialMonth} />)
+  expect(html).toContain('2026년 12월 일정')
+  expect(html).toContain('겨울 공연')
+  expect(html).not.toContain('캘린더 로드중')
 })
 
 test('supports arrow navigation while keeping inputs and dialogs in control', async () => {

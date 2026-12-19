@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type TouchEvent } from 'react'
 import { MonthGrid } from '@/components/calendar/MonthGrid'
-import { useMonthEvents } from '@/components/calendar/useMonthEvents'
+import { useMonthEvents, type InitialMonth } from '@/components/calendar/useMonthEvents'
 import { formatKoreaDateTime, getCalendarEventTitle, getDdayLabel, getKoreaDateKey, isUpcomingWithinFifteenDays, toDateKey } from '@/lib/calendar'
 import type { EventCategory, EventRecord } from '@/lib/domain'
 import { MEMBER_BIRTHDAYS, type MemberBirthday } from '@/lib/member-birthdays'
@@ -18,10 +18,10 @@ type CalendarView = 'calendar' | 'upcoming'
 
 const FIRST_CALENDAR_MONTH = new Date(2026, 7, 1)
 const subscribeToToday = () => () => {}
-const getServerToday = () => ''
 
 type CalendarPageProps = {
   todayKey?: string
+  initialMonth?: InitialMonth
 }
 
 function getInitialCalendarMonth(todayKey?: string) {
@@ -140,8 +140,8 @@ function BirthdayDetailDialog({ birthday, onClose, onBack }: { birthday: MemberB
   )
 }
 
-export function CalendarPage({ todayKey }: CalendarPageProps) {
-  const clientTodayKey = useSyncExternalStore(subscribeToToday, getKoreaDateKey, getServerToday)
+export function CalendarPage({ todayKey, initialMonth }: CalendarPageProps) {
+  const clientTodayKey = useSyncExternalStore(subscribeToToday, getKoreaDateKey, () => initialMonth?.todayKey ?? '')
   const resolvedTodayKey = todayKey ?? clientTodayKey
   const initialCalendarMonth = getInitialCalendarMonth(resolvedTodayKey)
   const [chosenMonth, setMonth] = useState<Date | null>(null)
@@ -160,7 +160,7 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
   const swipeStart = useRef<{ x: number; y: number; id: number } | null>(null)
   const suppressClickUntil = useRef(0)
   const monthKey = toDateKey(month).slice(0, 7)
-  const { events, isLoading, hasError, retry } = useMonthEvents(monthKey, FIRST_CALENDAR_MONTH, Boolean(resolvedTodayKey))
+  const { events, isLoading, hasError, retry } = useMonthEvents(monthKey, FIRST_CALENDAR_MONTH, Boolean(resolvedTodayKey), initialMonth)
 
   const filteredEvents = useMemo(() => events.filter((event) => (
     (category === 'all' || event.category === category)
@@ -302,8 +302,12 @@ export function CalendarPage({ todayKey }: CalendarPageProps) {
     <main className="flex-1 bg-slate-50 px-4 pt-8 pb-3 text-slate-900 md:px-8">
       <div className="mx-auto max-w-7xl">
         <header className="mb-8 grid grid-cols-[1fr_auto_1fr] items-center gap-y-3 md:gap-5">
-          <p className="col-span-3 text-2xl font-black tracking-[0.12em] md:col-span-1">StellFinder</p>
-          <div className="col-start-2 flex items-center justify-center gap-5 text-2xl font-bold md:col-start-auto"><button aria-label="이전 달" className="disabled:cursor-not-allowed disabled:opacity-30" disabled={isFirstCalendarMonth} onClick={() => changeMonth(-1)} type="button">‹</button><h1><button aria-label="월 선택 열기" className="rounded-md px-2 py-1 hover:bg-slate-100" onClick={openMonthPicker} type="button">{month.getFullYear()}.{String(month.getMonth() + 1).padStart(2, '0')}</button></h1><button aria-label="다음 달" onClick={() => changeMonth(1)} type="button">›</button></div>
+          <h1 className="col-span-3 text-2xl font-black tracking-[0.12em] md:col-span-1">StellFinder<span className="sr-only"> 스텔라이브 일정 캘린더</span></h1>
+          <div className="col-start-2 flex items-center justify-center gap-5 text-2xl font-bold md:col-start-auto">
+            <button aria-label="이전 달" className="disabled:cursor-not-allowed disabled:opacity-30" disabled={isFirstCalendarMonth} onClick={() => changeMonth(-1)} type="button">‹</button>
+            <h2><button aria-label="월 선택 열기" className="rounded-md px-2 py-1 hover:bg-slate-100" onClick={openMonthPicker} type="button">{month.getFullYear()}.{String(month.getMonth() + 1).padStart(2, '0')}</button></h2>
+            <button aria-label="다음 달" onClick={() => changeMonth(1)} type="button">›</button>
+          </div>
           <div aria-hidden="true" className="hidden md:block" />
         </header>
         <nav className="mb-4 flex flex-wrap justify-center gap-2" aria-label="보기 전환">
